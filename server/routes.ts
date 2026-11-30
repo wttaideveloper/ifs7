@@ -13,7 +13,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ id });
     } catch (error) {
       console.error("PayPal create-order error:", error);
-      res.status(500).json({ message: "Failed to create PayPal order" });
+      const message =
+        error instanceof Error ? error.message : "Failed to create PayPal order";
+      res.status(message.includes("not configured") ? 503 : 500).json({ message });
     }
   };
 
@@ -23,11 +25,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (!orderID) {
         return res.status(400).json({ message: "Order ID is required" });
       }
-      const data = await capturePayPalOrder(orderID);
-      res.json(data);
+      const { status, data } = await capturePayPalOrder(orderID);
+      res.status(status).json(data);
     } catch (error) {
       console.error("PayPal capture-order error:", error);
-      res.status(500).json({ message: "Failed to capture PayPal payment" });
+      const message =
+        error instanceof Error ? error.message : "Failed to capture PayPal payment";
+      res.status(message.includes("not configured") ? 503 : 500).json({ message });
     }
   };
 

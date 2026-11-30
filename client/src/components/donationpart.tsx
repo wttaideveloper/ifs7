@@ -172,7 +172,7 @@ export default function donationpart() {
             </p>
 
             <div className="w-full min-h-[48px]">
-              <PayPalDonateButton amount={paymentAmount} paymentKey={`donate-${amount}`} />
+              <PayPalDonateButton amount={paymentAmount} />
             </div>
 
             <div className="mt-8 text-yellow-600 italic">
@@ -284,7 +284,6 @@ export default function donationpart() {
             <div className="w-full min-h-[48px]">
               <PayPalDonateButton
                 amount={paymentAmount}
-                paymentKey={`invest-${selectedPlan}-${amount}`}
                 successTitle="Thank you for your investment!"
                 successDescription={
                   activePlan

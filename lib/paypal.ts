@@ -63,10 +63,14 @@ export async function createPayPalOrder(amount: number): Promise<string> {
   return order.id;
 }
 
-export async function capturePayPalOrder(orderID: string) {
+// Returns PayPal's own status and body, even on failure, so the client can
+// tell a declined card (INSTRUMENT_DECLINED → let the buyer retry) from other errors.
+export async function capturePayPalOrder(
+  orderID: string,
+): Promise<{ status: number; data: unknown }> {
   const accessToken = await getAccessToken();
   const response = await fetch(
-    `${PAYPAL_API_BASE}/v2/checkout/orders/${orderID}/capture`,
+    `${PAYPAL_API_BASE}/v2/checkout/orders/${encodeURIComponent(orderID)}/capture`,
     {
       method: "POST",
       headers: {
@@ -76,11 +80,9 @@ export async function capturePayPalOrder(orderID: string) {
     },
   );
 
+  const data = await response.json().catch(() => ({}));
   if (!response.ok) {
-    const detail = await response.text();
-    console.error("PayPal capture failed:", detail);
-    throw new Error("Failed to capture PayPal payment");
+    console.error("PayPal capture failed:", JSON.stringify(data));
   }
-
-  return response.json();
+  return { status: response.status, data };
 }
