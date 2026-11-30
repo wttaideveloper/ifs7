@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { PayPalButtons, PayPalScriptProvider } from "@paypal/react-paypal-js";
 import { useToast } from "@/hooks/use-toast";
 
@@ -12,9 +12,21 @@ const clientId = import.meta.env.VITE_PAYPAL_CLIENT_ID as string | undefined;
 
 type CaptureDetail = { issue?: string; description?: string };
 type CaptureResponse = {
+  id?: string;
   status?: string;
   message?: string;
   details?: CaptureDetail[];
+  purchase_units?: {
+    payments?: { captures?: { id?: string; status?: string }[] };
+  }[];
+};
+
+type PaymentResult = {
+  amount: number;
+  title: string;
+  description?: string;
+  transactionId?: string;
+  pending: boolean;
 };
 
 export default function PayPalDonateButton({
@@ -23,6 +35,7 @@ export default function PayPalDonateButton({
   successDescription,
 }: PayPalDonateButtonProps) {
   const { toast } = useToast();
+  const [paid, setPaid] = useState<PaymentResult | null>(null);
 
   // PayPal's button keeps the callbacks from its first render, so read the
   // latest amount/messages through a ref instead of remounting the SDK.
@@ -30,6 +43,42 @@ export default function PayPalDonateButton({
   useEffect(() => {
     latest.current = { amount, successTitle, successDescription };
   }, [amount, successTitle, successDescription]);
+
+  if (paid) {
+    return (
+      <div
+        role="status"
+        className="rounded-2xl border border-green-200 bg-green-50 p-6 text-center"
+      >
+        <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-green-600 text-2xl text-white">
+          ✓
+        </div>
+        <h3 className="text-xl font-semibold text-green-800">{paid.title}</h3>
+        <p className="mt-2 text-green-700">
+          {paid.description ??
+            `Your payment of $${paid.amount.toFixed(2)} was received successfully.`}
+        </p>
+        {paid.pending && (
+          <p className="mt-2 text-sm text-amber-700">
+            PayPal is still processing it. You'll get an email from PayPal when it's done.
+          </p>
+        )}
+        {paid.transactionId && (
+          <p className="mt-3 text-sm text-gray-600">
+            Transaction ID: <span className="font-mono">{paid.transactionId}</span>
+          </p>
+        )}
+        <p className="mt-1 text-sm text-gray-500">PayPal will email you a receipt.</p>
+        <button
+          type="button"
+          onClick={() => setPaid(null)}
+          className="mt-5 text-sm font-medium text-blue-700 underline hover:text-blue-900"
+        >
+          Make another payment
+        </button>
+      </div>
+    );
+  }
 
   if (!clientId) {
     return (
@@ -96,13 +145,17 @@ export default function PayPalDonateButton({
             );
           }
 
-          const { amount: paid, successTitle: title, successDescription: desc } =
+          const capture = result.purchase_units?.[0]?.payments?.captures?.[0];
+          const { amount: paidAmount, successTitle: title, successDescription: desc } =
             latest.current;
-          toast({
+          setPaid({
+            amount: paidAmount,
             title,
-            description:
-              desc ?? `Your payment of $${paid.toFixed(2)} was received successfully.`,
+            description: desc,
+            transactionId: capture?.id ?? result.id,
+            pending: capture?.status === "PENDING",
           });
+          toast({ title, description: `Payment of $${paidAmount.toFixed(2)} received.` });
         }}
         onError={(err) => {
           console.error("PayPal error:", err);
