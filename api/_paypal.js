@@ -30,9 +30,20 @@ export async function getAccessToken() {
   if (!response.ok) {
     const detail = await response.text();
     console.error("PayPal auth failed:", detail);
-    throw new Error(
+    // PayPal's reason, e.g. "invalid_client: Client Authentication failed".
+    // It never contains the credentials themselves.
+    let reason = `HTTP ${response.status}`;
+    try {
+      const parsed = JSON.parse(detail);
+      reason = [parsed.error, parsed.error_description].filter(Boolean).join(": ") || reason;
+    } catch {
+      // keep the HTTP status as the reason
+    }
+    const error = new Error(
       `PayPal authentication failed (${mode} mode). Check PAYPAL_MODE and credentials in Vercel.`,
     );
+    error.reason = reason;
+    throw error;
   }
 
   const data = await response.json();
